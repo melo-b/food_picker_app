@@ -1,16 +1,9 @@
 import customtkinter as ctk
 import random
+# Import our database tools and the Restaurant blueprint we just made
+from database import SessionLocal, Restaurant  
 
-# --- 1. THE DATA ---
-restaurants = {
-    "Italian": ["Luigi's", "Pasta Palace", "Buca di Beppo"],
-    "Mexican": ["El Camino", "Taco Stand", "Chipotle"],
-    "Asian": ["Sushi Zen", "Thai Basil", "Panda Express"],
-    "Fast Food": ["In-N-Out", "Wendy's", "McDonald's"]
-}
-
-# --- 2. APP SETUP ---
-# This automatically uses your computer's Dark/Light mode!
+# --- 1. APP SETUP ---
 ctk.set_appearance_mode("System") 
 ctk.set_default_color_theme("blue")
 
@@ -18,67 +11,102 @@ app = ctk.CTk()
 app.geometry("400x600")
 app.title("Where to Eat?")
 
-# --- 3. THE LOGIC (Functions) ---
+# We need a fixed list of categories for our dropdown menus
+CATEGORIES = ["Italian", "Mexican", "Asian", "Fast Food"]
+
+# --- 2. THE LOGIC (Database Queries instead of Dictionary) ---
+
 def pick_random():
-    all_restaurants = [rest for sublist in restaurants.values() for rest in sublist]
+    # 1. Open a session to talk to the database
+    db = SessionLocal()
+    # 2. Ask the assistant to grab ALL restaurants from the cabinet
+    all_restaurants = db.query(Restaurant).all()
+    # 3. Always close the session when done!
+    db.close()
+
+    if not all_restaurants:
+        result_label.configure(text="❌ The database is empty!\nAdd some restaurants first.", text_color="#dc3545")
+        return
+
+    # Pick a random one and show the name
     winner = random.choice(all_restaurants)
-    result_label.configure(text=f"🎉 You are eating at:\n{winner}", text_color="#28a745") # Green text
+    result_label.configure(text=f"🎉 You are eating at:\n{winner.name}", text_color="#28a745")
 
 def pick_category():
     cat = category_dropdown.get()
-    winner = random.choice(restaurants[cat])
-    result_label.configure(text=f"🎉 Great choice!\nGo to: {winner}", text_color="#28a745")
+    
+    db = SessionLocal()
+    # Ask the assistant to grab ONLY restaurants that match the chosen category
+    category_restaurants = db.query(Restaurant).filter(Restaurant.category == cat).all()
+    db.close()
+
+    if not category_restaurants:
+         result_label.configure(text=f"❌ No {cat} restaurants found!\nAdd some below.", text_color="#dc3545")
+         return
+
+    winner = random.choice(category_restaurants)
+    result_label.configure(text=f"🎉 Great choice!\nGo to: {winner.name}", text_color="#28a745")
 
 def add_restaurant():
     cat = add_category_dropdown.get()
-    new_rest = new_rest_entry.get()
+    new_rest_name = new_rest_entry.get().strip()
     
-    if new_rest.strip() == "":
-        result_label.configure(text="❌ Please type a name first!", text_color="#dc3545") # Red text
+    if not new_rest_name:
+        result_label.configure(text="❌ Please type a name first!", text_color="#dc3545")
         return
     
-    restaurants[cat].append(new_rest)
-    result_label.configure(text=f"✅ Added '{new_rest}'\nto {cat}!", text_color="#28a745")
-    new_rest_entry.delete(0, 'end') # Clear the text box after adding
+    db = SessionLocal()
+    
+    # Check if this exact restaurant already exists
+    existing = db.query(Restaurant).filter(Restaurant.name == new_rest_name).first()
+    if existing:
+        db.close()
+        result_label.configure(text=f"⚠️ '{new_rest_name}' is already in the database!", text_color="#ffc107") # Yellow text
+        return
 
-# --- 4. THE USER INTERFACE (Buttons & Labels) ---
-# Title
+    # Create a new Restaurant object (filling out the blank form)
+    new_restaurant = Restaurant(name=new_rest_name, category=cat)
+    
+    # Add it to the session and commit (save) it to the database
+    db.add(new_restaurant)
+    db.commit()
+    db.close()
+
+    result_label.configure(text=f"✅ Saved '{new_rest_name}'\npermanently to {cat}!", text_color="#28a745")
+    new_rest_entry.delete(0, 'end') 
+
+# --- 3. THE USER INTERFACE (No changes here, just using the fixed CATEGORIES list) ---
 title = ctk.CTkLabel(app, text="🍽️ Restaurant Picker", font=("Arial", 24, "bold"))
 title.pack(pady=(20, 10))
 
-# The Big Result Text
 result_label = ctk.CTkLabel(app, text="Click a button below to decide!", font=("Arial", 18))
 result_label.pack(pady=10)
 
-# Option 1: Completely Random
 btn_random = ctk.CTkButton(app, text="🎲 Pick Completely Random", command=pick_random)
 btn_random.pack(pady=15)
 
-# Option 2: Pick by Category
 frame_cat = ctk.CTkFrame(app)
 frame_cat.pack(pady=15, padx=20, fill="x")
 
 ctk.CTkLabel(frame_cat, text="Craving something specific?").pack(pady=5)
-categories = list(restaurants.keys())
-category_dropdown = ctk.CTkOptionMenu(frame_cat, values=categories)
+category_dropdown = ctk.CTkOptionMenu(frame_cat, values=CATEGORIES)
 category_dropdown.pack(pady=5)
 
 btn_category = ctk.CTkButton(frame_cat, text="Pick from Category", command=pick_category)
 btn_category.pack(pady=10)
 
-# Option 3: Add New Restaurant
 frame_add = ctk.CTkFrame(app)
 frame_add.pack(pady=15, padx=20, fill="x")
 
 ctk.CTkLabel(frame_add, text="Add a New Restaurant:").pack(pady=5)
-add_category_dropdown = ctk.CTkOptionMenu(frame_add, values=categories)
+add_category_dropdown = ctk.CTkOptionMenu(frame_add, values=CATEGORIES)
 add_category_dropdown.pack(pady=5)
 
 new_rest_entry = ctk.CTkEntry(frame_add, placeholder_text="Type restaurant name...")
 new_rest_entry.pack(pady=5)
 
-btn_add = ctk.CTkButton(frame_add, text="➕ Add to List", command=add_restaurant, fg_color="#28a745", hover_color="#218838")
+btn_add = ctk.CTkButton(frame_add, text="➕ Save to Database", command=add_restaurant, fg_color="#28a745", hover_color="#218838")
 btn_add.pack(pady=10)
 
-# --- 5. RUN THE APP ---
+# --- 4. RUN THE APP ---
 app.mainloop()
