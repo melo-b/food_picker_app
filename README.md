@@ -1,4 +1,4 @@
-# 🍽️ Restaurant Picker App
+# 🍽️ food_picker_app
 
 A sleek, modern Python desktop application built with CustomTkinter that helps you decide where to eat when you just can't make up your mind.
 
@@ -15,6 +15,23 @@ You will need Python 3 installed on your machine. You can download it from [pyth
 
 ### Installation
 1. Clone this repository to your local machine:
-   
-```bash
-   git clone [https://github.com/YOUR_USERNAME/restaurant-picker.git](https://github.com/YOUR_USERNAME/restaurant-picker.git)
+   ```bash
+   git clone [https://github.com/melo-b/food_picker_app.git](https://github.com/melo-b/food_picker_app.git)
+
+2. Navigate into the project directory:
+    cd food_picker_app
+
+3. Install the required dependencies:
+    pip install -r requirements.txt
+
+### Usage
+
+Run the application from your terminal:
+    python food_picker.py
+
+🛠️ Built With
+
+Python 3 - The core language.
+
+CustomTkinter - Used for the modern Graphical User Interface.
+
