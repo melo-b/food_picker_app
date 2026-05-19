@@ -14,3 +14,8 @@ Thumbs.db
 
 .env
 
+/build/
+/dist/
+*.spec
+__pycache__/
+.pytest_cache/

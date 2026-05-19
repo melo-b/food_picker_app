@@ -1,7 +1,7 @@
 from osm_api import search_restaurants
 import customtkinter as ctk
 import random
-import requests
+
 # Import our database tools and the Restaurant blueprint we just made
 from database import SessionLocal, Restaurant  
 
@@ -104,6 +104,69 @@ def discover_new_places():
     
     result_label.configure(text=f"✨ Success! Found and saved {added_count}\nnew {cat} restaurants!", text_color="#28a745")
 
+
+
+def open_manage_window():
+    # 1. Create the popup window
+    manage_window = ctk.CTkToplevel()
+    manage_window.title("Manage Database")
+    manage_window.geometry("400x500")
+    manage_window.focus() # Bring to front
+    
+    # 2. Create a scrollable list container
+    list_frame = ctk.CTkScrollableFrame(manage_window, width=350, height=400)
+    list_frame.pack(pady=20, padx=20, fill="both", expand=True)
+
+    def load_restaurants():
+        # Clear out the frame before loading (prevents duplicates when refreshing)
+        for widget in list_frame.winfo_children():
+            widget.destroy()
+            
+        db = SessionLocal()
+        restaurants = db.query(Restaurant).all()
+        
+        if not restaurants:
+            empty_label = ctk.CTkLabel(list_frame, text="Database is empty.")
+            empty_label.pack(pady=20)
+        else:
+            for r in restaurants:
+                # Create a row for each restaurant
+                row = ctk.CTkFrame(list_frame)
+                row.pack(fill="x", pady=5, padx=5)
+                
+                name_label = ctk.CTkLabel(row, text=f"{r.name} ({r.category})")
+                name_label.pack(side="left", padx=10, pady=5)
+                
+                # We use a lambda to pass the specific ID to the delete function
+                # The rest_id=r.id trick prevents Python from only passing the last ID in the loop
+                del_btn = ctk.CTkButton(
+                    row, 
+                    text="❌ Delete", 
+                    width=60, 
+                    fg_color="#dc3545", 
+                    hover_color="#c82333",
+                    command=lambda rest_id=r.id: delete_restaurant(rest_id)
+                )
+                del_btn.pack(side="right", padx=10, pady=5)
+                
+        db.close()
+
+    def delete_restaurant(rest_id):
+        # Connect to DB, find the record, and delete it
+        db = SessionLocal()
+        record = db.query(Restaurant).filter(Restaurant.id == rest_id).first()
+        if record:
+            db.delete(record)
+            db.commit()
+        db.close()
+        
+        # Refresh the UI list after deleting
+        load_restaurants()
+
+    # Initial load when the window opens
+    load_restaurants()
+
+
 # --- 3. THE USER INTERFACE (No changes here, just using the fixed CATEGORIES list) ---
 title = ctk.CTkLabel(app, text="🍽️ Restaurant Picker", font=("Arial", 24, "bold"))
 title.pack(pady=(20, 10))
@@ -139,6 +202,16 @@ btn_add.pack(pady=10)
 
 btn_discover = ctk.CTkButton(frame_add, text="🌍 Discover Nearby", command=discover_new_places, fg_color="#17a2b8", hover_color="#138496")
 btn_discover.pack(pady=10)
+
+btn_manage = ctk.CTkButton(
+    app, 
+    text="⚙️ Manage Database", 
+    command=open_manage_window, 
+    fg_color="#6c757d", 
+    hover_color="#5a6268"
+)
+
+btn_manage.pack(pady=10)
 
 # --- 4. RUN THE APP ---
 app.mainloop()
