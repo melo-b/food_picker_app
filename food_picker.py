@@ -1,5 +1,7 @@
+from osm_api import search_restaurants
 import customtkinter as ctk
 import random
+import requests
 # Import our database tools and the Restaurant blueprint we just made
 from database import SessionLocal, Restaurant  
 
@@ -75,6 +77,33 @@ def add_restaurant():
     result_label.configure(text=f"✅ Saved '{new_rest_name}'\npermanently to {cat}!", text_color="#28a745")
     new_rest_entry.delete(0, 'end') 
 
+
+def discover_new_places():
+    cat = add_category_dropdown.get()
+    
+    # We use our new OSM script to find real restaurants
+    found_names = search_restaurants(cat.lower())
+    
+    if not found_names:
+        result_label.configure(text=f"🧐 No new {cat} spots found nearby.", text_color="#ffc107")
+        return
+
+    db = SessionLocal()
+    added_count = 0
+    
+    for name in found_names:
+        # Check if we already have it in our DB
+        exists = db.query(Restaurant).filter(Restaurant.name == name).first()
+        if not exists:
+            new_entry = Restaurant(name=name, category=cat)
+            db.add(new_entry)
+            added_count += 1
+    
+    db.commit()
+    db.close()
+    
+    result_label.configure(text=f"✨ Success! Found and saved {added_count}\nnew {cat} restaurants!", text_color="#28a745")
+
 # --- 3. THE USER INTERFACE (No changes here, just using the fixed CATEGORIES list) ---
 title = ctk.CTkLabel(app, text="🍽️ Restaurant Picker", font=("Arial", 24, "bold"))
 title.pack(pady=(20, 10))
@@ -107,6 +136,9 @@ new_rest_entry.pack(pady=5)
 
 btn_add = ctk.CTkButton(frame_add, text="➕ Save to Database", command=add_restaurant, fg_color="#28a745", hover_color="#218838")
 btn_add.pack(pady=10)
+
+btn_discover = ctk.CTkButton(frame_add, text="🌍 Discover Nearby", command=discover_new_places, fg_color="#17a2b8", hover_color="#138496")
+btn_discover.pack(pady=10)
 
 # --- 4. RUN THE APP ---
 app.mainloop()
